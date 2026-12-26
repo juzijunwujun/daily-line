@@ -1,0 +1,34 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: rgb(150,150,146); }
+#stage { position: fixed; inset: 0; overflow: hidden; }
+#stage canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 1.6s ease; }
+#stage.lit canvas { opacity: 1; }
+.scrim { position: absolute; inset: 0; opacity: 0; transition: opacity 3s ease; }
+.said .scrim { opacity: 1; }
+
+.words { position: absolute; color: rgba(255,252,244,.96); text-shadow: 0 0 .12em rgba(6,10,16,.55), 0 .04em .5em rgba(6,10,16,.6); font-feature-settings: "palt" 0; -webkit-font-smoothing: antialiased; }
+.words.h { transform: translateY(-50%); }
+.words.h.center { transform: translate(-50%, -50%); text-align: center; }
+.words.v { writing-mode: vertical-rl; transform: translate(-50%, -50%); }
+.words div { white-space: pre; }
+.song .line { font-family: "Songti SC", "STSongti-SC-Regular", serif; }
+.kai .line { font-family: "Kaiti SC", "STKaiti", "Songti SC", serif; }
+.line { line-height: 1.85; letter-spacing: .1em; }
+.words.center .line { line-height: 1.62; }
+.center .orig.first { margin-block-start: .9em; }
+.center .by.first { margin-block-start: 1.1em; }
+.v .line { line-height: 2; letter-spacing: .16em; }
+.orig { font: .52em/1.55 "Iowan Old Style", Palatino, "Times New Roman", serif; opacity: .92; letter-spacing: .015em; }
+.orig:lang(ja) { font-family: "Hiragino Mincho ProN", serif; letter-spacing: .12em; }
+.orig:lang(ru) { font-family: "Charter", "Times New Roman", serif; }
+.orig.first { margin-block-start: 1.5em; }
+.by { font: var(--by)/1.75 "Songti SC", serif; opacity: .94; letter-spacing: .1em; text-shadow: 0 0 .25em rgba(6,10,16,.8), 0 0 .9em rgba(6,10,16,.75); }
+.by.first { margin-block-start: 1.9em; }
+.v .by.first { margin-block-start: 1.6em; }
+.v .by { padding-inline-start: 7em; }
+
+/* 字一个个浮出来；收的时候整块一起淡掉 */
+.words span { display: inline-block; opacity: 0; filter: blur(.18em); transition: opacity 1.2s ease, filter 1.2s ease; }
+.said .words span { opacity: 1; filter: none; }
+.slow.said .words span { transition: opacity 1.8s ease var(--d), filter 1.8s ease var(--d); }
+.words.h span, .words.v span { white-space: pre; }
+@media (prefers-reduced-motion: reduce) { #stage *, #stage .words span { transition: none !important; } }

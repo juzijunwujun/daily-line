@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>每日一句</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="每日一句">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="daily.css">
+<style>
+/* iPhone 的网页里没有系统宋体和楷体，用同名的网页字体顶上，daily.css 就不用改 */
+@font-face { font-family: "Songti SC"; src: url(song.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: "Kaiti SC"; src: url(kai.woff2) format("woff2"); font-display: block; }
+html { background: #18222c; }
+body { background: none; touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#stage, #plain { position: fixed; inset: 0; width: 100%; height: 100lvh; }
+#plain { object-fit: cover; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="daily.js"></script>
+<script>
+const V = '1921ee44c9', still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stage = document.getElementById('stage');
+let D, list = [], day, shown, busy;
+
+// 画不出来时退回那天的锁屏图，字已经在图上
+function plain(date) {
+  const im = Object.assign(new Image(), { id: 'plain', src: date + '.jpg' });
+  im.onload = () => { document.getElementById('plain')?.remove(); document.body.append(im); };
+}
+// 今天的东西存一份，断网也能打开；别的日子的图删掉
+async function keep(date) {
+  if (!self.caches) return;
+  const c = await caches.open('daily'), art = ['tall.jpg', 'tall-sketch.jpg'].map(f => `art/${date}/${f}`);
+  await c.addAll(['./', 'daily.js', 'daily.css', 'quotes.json', 'song.woff2', 'kai.woff2', `${date}.jpg`, ...art]);
+  for (const r of await c.keys()) if (/\d{4}-\d\d-\d\d/.test(r.url) && !r.url.includes(date)) c.delete(r);
+}
+async function look() {
+  if (busy) return; busy = true;
+  try {
+    const q = await (await fetch('quotes.json')).json();
+    // 手机会把网页在后台留好几天，代码更新了就重新打开一次
+    if (q.v !== V && sessionStorage.v !== q.v) { sessionStorage.v = q.v; location.reload(); return; }
+    list = q.days;
+    const today = Daily.today(), e = Daily.pick(list, today);
+    if (today === day && e.date === shown) return;
+    if (!D) { D = Daily.create({ stage, shape: 'tall', base: 'art/', log: console.warn }); D.still = still; }
+    await Promise.race([Promise.all(['Songti SC', 'Kaiti SC'].map(f => document.fonts.load(`20px "${f}"`, '不'))), new Promise(r => setTimeout(r, 3000))]);
+    const got = e.date === shown ? e : await D.showDay(list, today, !still);
+    if (!got) throw new Error('没有能读的画');
+    day = today; shown = got.date; document.title = '每日一句';
+    if (got === e) keep(shown).catch(console.warn);
+  } catch (err) {
+    console.warn(err);
+    if (!shown && list.length) plain(Daily.pick(list, Daily.today()).date);
+  } finally { busy = false; }
+}
+const back = () => { if (!document.hidden) look(); };
+document.addEventListener('visibilitychange', back);
+addEventListener('pageshow', back);
+setInterval(back, 60000); // 开着过零点也会换
+navigator.serviceWorker?.register('sw.js').catch(console.warn);
+</script>
+</body>
+</html>
