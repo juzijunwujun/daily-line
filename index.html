@@ -13,9 +13,6 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="daily.css">
 <style>
-/* iPhone 的网页里没有系统宋体和楷体，用同名的网页字体顶上，daily.css 就不用改 */
-@font-face { font-family: "Songti SC"; src: url(song.woff2) format("woff2"); font-display: block; }
-@font-face { font-family: "Kaiti SC"; src: url(kai.woff2) format("woff2"); font-display: block; }
 html { background: #18222c; }
 body { background: none; touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #stage, #plain { position: fixed; inset: 0; width: 100%; height: 100lvh; }
@@ -26,7 +23,7 @@ body { background: none; touch-action: none; overscroll-behavior: none; user-sel
 <div id="stage"></div>
 <script src="daily.js"></script>
 <script>
-const V = '1921ee44c9', still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const V = 'd9dc74672a', still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const stage = document.getElementById('stage');
 let D, list = [], day, shown, busy;
 
@@ -36,10 +33,10 @@ function plain(date) {
   im.onload = () => { document.getElementById('plain')?.remove(); document.body.append(im); };
 }
 // 今天的东西存一份，断网也能打开；别的日子的图删掉
-async function keep(date) {
+async function keep({ date, type }) {
   if (!self.caches) return;
-  const c = await caches.open('daily'), art = ['tall.jpg', 'tall-sketch.jpg'].map(f => `art/${date}/${f}`);
-  await c.addAll(['./', 'daily.js', 'daily.css', 'quotes.json', 'song.woff2', 'kai.woff2', `${date}.jpg`, ...art]);
+  const c = await caches.open('daily'), art = ['tall.jpg', 'tall-sketch.jpg', ...new Set([type.font, type.orig, type.by].filter(Boolean).map(n => n + '.woff'))].map(f => `art/${date}/${f}`);
+  await c.addAll(['./', 'daily.js', 'daily.css', 'quotes.json', `${date}.jpg`, ...art]);
   for (const r of await c.keys()) if (/\d{4}-\d\d-\d\d/.test(r.url) && !r.url.includes(date)) c.delete(r);
 }
 async function look() {
@@ -52,11 +49,10 @@ async function look() {
     const today = Daily.today(), e = Daily.pick(list, today);
     if (today === day && e.date === shown) return;
     if (!D) { D = Daily.create({ stage, shape: 'tall', base: 'art/', log: console.warn }); D.still = still; }
-    await Promise.race([Promise.all(['Songti SC', 'Kaiti SC'].map(f => document.fonts.load(`20px "${f}"`, '不'))), new Promise(r => setTimeout(r, 3000))]);
     const got = e.date === shown ? e : await D.showDay(list, today, !still);
     if (!got) throw new Error('没有能读的画');
     day = today; shown = got.date; document.title = '每日一句';
-    if (got === e) keep(shown).catch(console.warn);
+    if (got === e) keep(got).catch(console.warn);
   } catch (err) {
     console.warn(err);
     if (!shown && list.length) plain(Daily.pick(list, Daily.today()).date);

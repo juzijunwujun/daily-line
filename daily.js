@@ -163,52 +163,92 @@ void main(){ float r = dot(q, q); float k = uSpin > 0.0 ? smoothstep(1.0, 0.7, a
     }
 
     // ================= 字 =================
+    // 每天一套只含当天用字的小字体，读齐了才排字，中途不会换字体；读不到就用系统的宋体、楷体
+    async function typeset(e) {
+      const read = url => new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open('GET', url); x.responseType = 'arraybuffer'; x.onload = () => (x.response && x.response.byteLength && (x.status === 200 || x.status === 0) ? ok(x.response) : no(new Error('读不到 ' + url))); x.onerror = () => no(new Error('读不到 ' + url)); x.send(); });
+      const t = e.type || {}, faces = [];
+      const all = Promise.all([...new Set([t.font, t.orig, t.by])].filter(Boolean).map(async n => {
+        try { faces.push(await new FontFace(family(e, n), await read(`${base}${e.date}/${n}.woff`)).load()); } catch (err) { log(err.message); }
+      }));
+      await Promise.race([all, wait(8000)]);
+      return faces;
+    }
+    const family = (e, n) => `d${e.date}-${n}`;
+
+    // 墨色不匀：毛笔顺着笔势有枯有润，铅字是细小的麻点，其余只有一点点深浅
+    const GRAIN = { brush: [0.62, 3, 14], fangsong: [0.76, 2.2, 2.2], rustic: [0.68, 2.6, 3.4], pen: [0.68, 2.4, 3], song: [0.84, 3, 3] };
+    const grains = {};
+    function grain(font) {
+      const [low, sx, sy] = GRAIN[font] || GRAIN.song, N = 256;
+      if (grains[font]) return grains[font];
+      const c = document.createElement('canvas'); c.width = c.height = N;
+      const x = c.getContext('2d'), im = x.createImageData(N, N), gx = Math.round(N / sx), gy = Math.round(N / sy);
+      let k = 7; const g = Float32Array.from({ length: gx * gy }, () => (k = (k * 16807) % 2147483647) / 2147483647); // 固定的种子，每次画出来一样
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+        const u = i * gx / N, v = j * gy / N, a = u | 0, b = v | 0, at = (p, q) => g[(q % gy) * gx + p % gx], fu = u - a, fv = v - b;
+        const n = (at(a, b) * (1 - fu) + at(a + 1, b) * fu) * (1 - fv) + (at(a, b + 1) * (1 - fu) + at(a + 1, b + 1) * fu) * fv;
+        im.data[(j * N + i) * 4 + 3] = 255 * (low + (1 - low) * Math.min(1, Math.max(0, (n - 0.12) * 2.6)));
+      }
+      x.putImageData(im, 0, 0);
+      return (grains[font] = `url(${c.toDataURL()})`);
+    }
+
     function layout(e) {
-      const L = { ...e[shape].text }, W = stage.clientWidth, H = stage.clientHeight;
+      const L = { ...e.type, ...e[shape].text }, W = stage.clientWidth, H = stage.clientHeight, v = L.dir === 'v';
       if (W / H > 2) Object.assign(L, e[shape].ultrawide);
-      const size = (L.size || 1) * (shape === 'tall' ? W * 0.062 : H * 0.039);
-      words.className = `words ${L.dir === 'v' ? 'v' : 'h'} ${L.font || 'song'} ${L.align || ''}`;
-      words.style.cssText = `--by:${shape === 'tall' ? W * 0.031 : H * 0.0192}px;font-size:${size}px;left:${L.x * 100}%;top:${L.y * 100}%`;
-      scrim.style.background = `radial-gradient(ellipse ${L.dir === 'v' ? '26% 62%' : shape === 'tall' ? '80% 26%' : '36% 46%'} at ${(L.sx ?? L.x) * 100}% ${L.y * 100}%, rgba(8,12,18,${L.shade ?? 0.42}), rgba(8,12,18,${(L.shade ?? 0.42) * 0.45}) 55%, transparent)`;
-      words.textContent = '';
+      const face = n => `"${family(e, n)}", ${n === 'brush' ? '"Kaiti SC", ' : ''}"Songti SC", serif`, font = (e.type || {}).font;
+      words.className = `words ${v ? 'v' : 'h'} ${font} ${L.align || ''}`;
+      const unit = shape === 'tall' ? W * 0.062 : H * 0.039, size = L.size || 1;
+      words.style.cssText = `--by:${unit * 0.52}px;--orig:${unit * 0.6 * Math.min(size, 1.15)}px;color:${L.color || '#fffcf4'};font-size:${unit * size}px;left:${L.x * 100}%;top:${L.y * 100}%`;
+      scrim.style.background = `radial-gradient(ellipse ${v ? '26% 62%' : shape === 'tall' ? '80% 26%' : '36% 46%'} at ${(L.sx ?? L.x) * 100}% ${L.y * 100}%, rgba(8,12,18,${L.shade ?? 0.42}), rgba(8,12,18,${(L.shade ?? 0.42) * 0.45}) 55%, transparent)`;
+      words.innerHTML = '<div class="body"></div>';
+      const body = words.firstChild; body.style.webkitMaskImage = body.style.maskImage = grain(font);
+      if (L.lead) body.style.setProperty('--lead', L.lead);
       const add = (cls, line, by, i) => {
-        const row = document.createElement('div'); row.className = cls; if (by.lang) row.lang = by.lang;
-        const unit = by.words ? line.split(/(?<= )/) : [...line];
-        unit.forEach((c, j) => { const s = document.createElement('span'); s.textContent = c; s.style.setProperty('--d', `${(by.at + j * by.step).toFixed(2)}s`); row.append(s); });
-        if (/^[《“„]/.test(line) && L.dir !== 'v') row.style.marginLeft = '-.5em'; // 开头的书名号、引号悬出去，字才对齐
-        if (L.indent && by.main) row.style[L.dir === 'v' ? 'marginTop' : 'marginLeft'] = `${L.indent[i] || 0}em`;
-        words.append(row);
-        if (L.align === 'center') { // 居中按字算：行尾的标点和最后一个字的字距悬在外面
+        const row = document.createElement('div'); row.className = cls; row.style.fontFamily = face(by.face); if (by.lang) row.lang = by.lang;
+        if (by.main && L.big && L.big[0] === i) row.style.fontSize = `${L.big[1]}em`; // 一张里最多一行跟别的不一样大
+        const parts = by.words ? line.split(/(?<= )/) : [...line];
+        parts.forEach((c, j) => {
+          const s = document.createElement('span'); s.textContent = c; if (c === '·' && by.face === 'pen') s.style.margin = '0 .25em';
+          if (by.face === 'song' && '“”'.includes(c)) s.style[c === '“' ? 'marginLeft' : 'marginRight'] = '-.42em'; // 弯引号占满一格，空得太开
+          s.style.setProperty('--d', `${(by.at + j * by.step).toFixed(2)}s`); row.append(s);
+        });
+        if (/^[《“„]/.test(line) && !v) row.style.marginLeft = '-.5em'; // 开头的书名号、引号悬出去，字才对齐
+        if (L.indent && by.main) row.style[v ? 'marginTop' : 'marginLeft'] = `${L.indent[i] || 0}em`;
+        (by.main ? body : words).append(row);
+        if (L.align === 'center' && !v) { // 居中按字算：行尾的标点和最后一个字的字距悬在外面
           const n = by.words ? 0 : line.match(/[，。、？！；：”’」]*$/)[0].length, all = [...row.children];
           const out = all.slice(all.length - n).reduce((w, c) => w + c.offsetWidth, 0) + parseFloat(getComputedStyle(row).letterSpacing);
           all[all.length - 1].style.marginRight = `${-out}px`;
         }
-        by.at += by.gap + unit.length * by.step;
+        by.at += by.gap + parts.length * by.step;
       };
-      const t = { at: 0, step: 0.09, gap: 0.45, main: true };
+      const T = e.type || {}, t = { at: 0, step: 0.09, gap: 0.45, main: true, face: T.font };
       (L.lines || e.text).forEach((l, i) => add('line', l, t, i));
-      const ja = e.lang === 'ja', o = { at: t.at, step: ja ? 0.04 : 0.07, gap: 0.15, words: !ja, lang: e.lang };
+      const ja = e.lang === 'ja', o = { at: t.at, step: ja ? 0.04 : 0.07, gap: 0.15, words: !ja, lang: e.lang, face: T.orig };
       (L.original || e.original || []).forEach((l, i) => add(i ? 'orig' : 'orig first', l, o, i));
-      const b = { at: o.at + 0.2, step: 0.02, gap: 0.1 };
-      add('by first', e.by, b, 0); add('by', `${e.work}${e.year ? `　${e.year}` : ''}${e.translator ? `　${e.translator}` : ''}`, b, 1);
+      const b = { at: o.at + 0.2, step: 0.02, gap: 0.1, face: T.by };
+      const old = v && !/\d/.test(e.year), sp = (...a) => a.filter(Boolean).join('　'); // 竖排的古诗文，朝代跟在作者后面
+      add('by first', sp(e.by, old && e.year), b, 0); add('by', sp(e.work, !old && e.year, e.translator), b, 1);
     }
 
     // ================= 换到某一天 =================
     async function show(entry, intro) {
       const gen = ++S.gen, look = entry[shape], dir = `${base}${entry.date}/${shape}`;
       // 先把新画读好再收旧画；读不到就让旧画继续挂着
-      const [col, sk] = await Promise.all([load(dir + '.jpg'), intro ? load(dir + '-sketch.jpg') : null]);
+      const [col, sk, faces] = await Promise.all([load(dir + '.jpg'), intro ? load(dir + '-sketch.jpg') : null, typeset(entry)]);
       if (gen !== S.gen) return;
       if (S.cur) { stage.classList.remove('lit', 'said'); await wait(1800); if (gen !== S.gen) return; free(S.cur); }
-      const m = look.motion || {};
+      const m = look.motion || {}; faces.forEach(f => document.fonts.add(f));
       S.cur = {
-        entry, look, m, asp: col.naturalWidth / col.naturalHeight, col: texture(col), sk: sk && texture(sk, { gray: true }), mask: maskTexture(m),
+        entry, look, m, faces, asp: col.naturalWidth / col.naturalHeight, col: texture(col), sk: sk && texture(sk, { gray: true }), mask: maskTexture(m),
         still: program(VS, paintShader(m, look.seed, false)), opening: intro ? program(VS, paintShader(m, look.seed, true)) : null,
       };
       S.intro = intro ? 0 : -1; stage.classList.toggle('slow', intro); resize();
       stage.classList.add('lit'); if (!intro) stage.classList.add('said');
     }
     function free(c) {
+      c.faces.forEach(f => document.fonts.delete(f));
       for (const t of [c.col, c.sk, c.mask]) if (t) gl.deleteTexture(t);
       for (const p of [c.still, c.opening]) if (p) gl.deleteProgram(p.p);
       S.cur = null;

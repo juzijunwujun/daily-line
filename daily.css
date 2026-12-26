@@ -5,26 +5,27 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: rgb(150,150,
 .scrim { position: absolute; inset: 0; opacity: 0; transition: opacity 3s ease; }
 .said .scrim { opacity: 1; }
 
-.words { position: absolute; color: rgba(255,252,244,.96); text-shadow: 0 0 .12em rgba(6,10,16,.55), 0 .04em .5em rgba(6,10,16,.6); font-feature-settings: "palt" 0; -webkit-font-smoothing: antialiased; }
+.words { position: absolute; text-shadow: 0 0 .5em rgba(6,10,16,.5); font-feature-settings: "palt" 0; -webkit-font-smoothing: antialiased; }
 .words.h { transform: translateY(-50%); }
 .words.h.center { transform: translate(-50%, -50%); text-align: center; }
 .words.v { writing-mode: vertical-rl; transform: translate(-50%, -50%); }
 .words div { white-space: pre; }
-.song .line { font-family: "Songti SC", "STSongti-SC-Regular", serif; }
-.kai .line { font-family: "Kaiti SC", "STKaiti", "Songti SC", serif; }
-.line { line-height: 1.85; letter-spacing: .1em; }
-.words.center .line { line-height: 1.62; }
-.center .orig.first { margin-block-start: .9em; }
-.center .by.first { margin-block-start: 1.1em; }
-.v .line { line-height: 2; letter-spacing: .16em; }
-.orig { font: .52em/1.55 "Iowan Old Style", Palatino, "Times New Roman", serif; opacity: .92; letter-spacing: .015em; }
-.orig:lang(ja) { font-family: "Hiragino Mincho ProN", serif; letter-spacing: .12em; }
-.orig:lang(ru) { font-family: "Charter", "Times New Roman", serif; }
-.orig.first { margin-block-start: 1.5em; }
-.by { font: var(--by)/1.75 "Songti SC", serif; opacity: .94; letter-spacing: .1em; text-shadow: 0 0 .25em rgba(6,10,16,.8), 0 0 .9em rgba(6,10,16,.75); }
-.by.first { margin-block-start: 1.9em; }
-.v .by.first { margin-block-start: 1.6em; }
-.v .by { padding-inline-start: 7em; }
+.body { padding: 1em; margin: -1em; } /* 遮罩按盒子裁，留出一圈才不会切掉笔画和影子 */
+.line { line-height: var(--lead, 1.85); letter-spacing: .1em; }
+.v .line { line-height: var(--lead, 1.75); letter-spacing: .12em; }
+.brush .line { line-height: var(--lead, 1.6); letter-spacing: .02em; }
+.brush.v .line { line-height: var(--lead, 1.5); letter-spacing: .05em; }
+.fangsong .line { letter-spacing: .12em; -webkit-text-stroke: .014em; } /* 仿宋笔画细，加一点铅印时油墨洇开的粗细 */
+.rustic .line { line-height: var(--lead, 1.7); letter-spacing: .06em; }
+.pen .line { line-height: var(--lead, 1.7); letter-spacing: .05em; }
+.orig { font-size: var(--orig); line-height: 1.4; opacity: .94; letter-spacing: .01em; }
+.orig:lang(ja) { letter-spacing: .03em; }
+.orig.first { margin-block-start: 1.1em; }
+.by { font-size: var(--by); line-height: 1.7; opacity: .96; letter-spacing: .08em; text-shadow: 0 0 .3em rgba(6,10,16,.7), 0 0 .9em rgba(6,10,16,.7); }
+.brush .by, .fangsong .by { font-size: calc(var(--by) * 1.1); -webkit-text-stroke: .024em; }
+.by.first { margin-block-start: 1.35em; }
+.v .brush .by, .fangsong .by { font-size: calc(var(--by) * 1.1); -webkit-text-stroke: .024em; }
+.by.first { margin-block-start: 1.4em; }
 
 /* 字一个个浮出来；收的时候整块一起淡掉 */
 .words span { display: inline-block; opacity: 0; filter: blur(.18em); transition: opacity 1.2s ease, filter 1.2s ease; }
